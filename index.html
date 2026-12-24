@@ -235,7 +235,7 @@ function build(tn){
   const lc=ln(HSWL+w.c,0xff8a70), lp=ln(12.5,0xf7e463), lh=ln(HSWL,0x4fc1c6);
   const o1=new THREE.Object3D();o1.position.set(70,HSWL+w.c,0);const o2=new THREE.Object3D();o2.position.set(-70,12.5,0);const o3=new THREE.Object3D();o3.position.set(70,HSWL,0);stormMarks.add(o1,o2,o3);
   tag(`Design crest +${(HSWL+w.c).toFixed(1)}`,o1,[0,0,0],0,["storm"]);tag("Platform underside +12.50",o2,[0,0,0],0,["storm"]);tag("HSWL +1.00",o3,[0,0,0],0,["storm"])}
- tag("Steel Surfers · Coastal Group 3",surfers[4],[0,15,0],1,["storm"]);
+ tag("Steel Surfers · Coastal Group 3",surfers[4],[0,15,0],1,["storm","structure","energy"]);
  tag("Direct-drive generator",gen,[0,7,0],1); tag("Converter",conv.children[1],[0,3.2,-2.5],1); tag("Transformer",tb,[1,3.6,2.5],1);
  tag("Nacelle",shell,[2,6.5,0]); tag("Tower, D 10 → 6.5 m",towerG.getObjectByName("tower"),[0,80,6]);
  tag("Switchgear at tower base",swg,[0,2.5,0],1); tag("Transition piece +15.00",tp.children[1],[0,2.5,0]);
@@ -372,7 +372,7 @@ function applyView(v){view=v;step=-1;
  viewsEl.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
  shell.material.opacity=v==="nacelle"?.16:1; shell.material.depthWrite=v!=="nacelle";
  elec.visible=v==="energy"||v==="nacelle"; inside.visible=v==="nacelle"||v==="energy";
- sea.visible=v!=="storm"; stormSea.visible=v==="storm"; stormMarks.visible=v==="storm"; surfG.visible=v==="storm";
+ sea.visible=v!=="storm"; stormSea.visible=v==="storm"; stormMarks.visible=v==="storm"; surfG.visible=true;
  tags.forEach(t=>t.show=t.views.includes(v==="mode"?"x":v==="terms"?"structure":v));if(v==="storm")tags.forEach(t=>{if(t.views[0]!=="storm")t.show=false});
  renderInfo(); frame(false)}
 function frame(instant){const v=VIEWS[view];const T=new THREE.Vector3(...v.tgt),k=cam.aspect<1?1.7:1;flyTo={p:new THREE.Vector3(...v.cam).sub(T).multiplyScalar(k).add(T),t:T};if(instant){cam.position.copy(flyTo.p);ctl.target.copy(flyTo.t);flyTo=null}}
@@ -417,6 +417,9 @@ function loop(){
    const e=etaW(w,th),sl=(etaW(w,th+kw*0.5)-etaW(w,th-kw*0.5));s.position.set(x,HSWL+e+0.2,s.userData.z);s.rotation.z=Math.atan(sl)*0.9;
    const b=s.userData.body,a=s.userData.arms;b.rotation.x=0.12*Math.sin(tt*1.7+i);b.position.y=.06+.04*Math.sin(tt*2.3+i);a[0].rotation.z=-.25-.35*Math.sin(tt*2+i);a[1].rotation.z=.25+.35*Math.sin(tt*2+i+1)})}
   if(t-(loop.lt||0)>.25){loop.lt=t;const lv=document.getElementById("live");if(lv)lv.innerHTML=`<dt>Water level at the jacket</dt><dd>${(HSWL+etaW(w,-om*tt)).toFixed(1)} m</dd><dt>Jacket top</dt><dd>${((w.tm+w.daf*w.tw*g)*1000).toFixed(1)} mm</dd><dt>Hub</dt><dd>${(w.hm+w.daf*w.hw*g).toFixed(3)} m</dd>`}}
+ if(view!=="storm"){const tt2=reduce?0:t,span=520;surfers.forEach((s,i)=>{const x=((tt2*7+i*104)%span+span)%span-span/2,z=s.userData.z;
+  const y=reduce?0:1.2*Math.sin(x*.045+tt2)+.7*Math.sin(z*.06+tt2*1.3),sl=reduce?0:1.2*.045*Math.cos(x*.045+tt2);s.position.set(x,y+.2,z);s.rotation.z=Math.atan(sl);
+  const b=s.userData.body,a=s.userData.arms;b.rotation.x=.1*Math.sin(tt2*1.5+i);a[0].rotation.z=-.25-.3*Math.sin(tt2*1.8+i);a[1].rotation.z=.25+.3*Math.sin(tt2*1.8+i+1)})}
  if(s!==0||view==="storm"||tw.userData.bent){for(let i=0;i<twPos.count;i++){const y=twBase[i*3+1];twPos.array[i*3]=twBase[i*3]+kj+bend(y-15)}twPos.needsUpdate=true;tw.geometry.computeVertexNormals();tw.userData.bent=s!==0||view==="storm"}
  rna.position.x=kj+bend(ZH-15); tp.position.x=kj; swg.position.x=1.5+kj;
  jMeshes.forEach(m=>{const {a,b}=m.userData;const ya=(a.y+J.d)/(J.d+12.5),yb=(b.y+J.d)/(J.d+12.5);const k=kj;
