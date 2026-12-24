@@ -117,6 +117,29 @@ const stormSea=new THREE.Mesh(stG,new THREE.MeshStandardMaterial({vertexColors:t
 stormSea.visible=false; stormSea.userData.pick={k:"wave"}; scene.add(stormSea);
 const stPos=stG.attributes.position, stCol=stG.attributes.color, stX=Float32Array.from(stPos.array);
 const stormMarks=new THREE.Group(); stormMarks.visible=false; scene.add(stormMarks);
+// Steel Surfers: five surfers in graduation gowns (cartoon, 6x real size so they can be seen)
+const surfG=new THREE.Group(); surfG.visible=false; scene.add(surfG); const surfers=[];
+{const B=(c,r=.6,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+ const skin=B(0xe9b98f,.7), gown=B(0x15182a,.8), cap=B(0x0e1020,.7), eye=B(0x101010,.5);
+ const boards=[0xf7e463,0xe8452c,0x4fc1c6,0xff9f43,0xf2f2f2], tass=[0xf7e463,0xe8452c,0x4fc1c6,0xffffff,0xff9f43];
+ const Z=[-95,-55,40,75,115];
+ for(let i=0;i<5;i++){const s=new THREE.Group(),pose=new THREE.Group();s.add(pose);
+  const bd=new THREE.Mesh(new THREE.SphereGeometry(1,20,10),B(boards[i],.35));bd.scale.set(1.35,.06,.33);pose.add(bd);
+  const st=new THREE.Mesh(new THREE.BoxGeometry(2.4,.02,.05),B(0x10243a));st.position.y=.065;pose.add(st);
+  const body=new THREE.Group();body.position.y=.06;pose.add(body);
+  for(const lx of[-.28,.28]){const lg=new THREE.Mesh(new THREE.CylinderGeometry(.07,.08,.75,8),gown);lg.position.set(lx,.38,0);lg.rotation.z=lx>0?-.18:.18;body.add(lg)}
+  const g=new THREE.Mesh(new THREE.CylinderGeometry(.17,.4,1.0,14),gown);g.position.y=1.1;body.add(g);
+  const arms=[];for(const sx of[-1,1]){const a=new THREE.Group();a.position.set(sx*.14,1.48,0);const sl=new THREE.Mesh(new THREE.CylinderGeometry(.06,.1,.62,8),gown);sl.rotation.z=sx*Math.PI/2;sl.position.x=sx*.3;a.add(sl);
+   const hd=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),skin);hd.position.x=sx*.64;a.add(hd);a.rotation.z=sx*.25;body.add(a);arms.push(a)}
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.15,16,12),skin);head.position.y=1.76;body.add(head);
+  for(const ex of[-.05,.05]){const e=new THREE.Mesh(new THREE.SphereGeometry(.022,8,6),eye);e.position.set(ex,1.79,.135);body.add(e)}
+  const sm=new THREE.Mesh(new THREE.TorusGeometry(.05,.012,6,12,Math.PI),eye);sm.position.set(0,1.72,.14);sm.rotation.z=Math.PI;body.add(sm);
+  const cb=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.09,14),cap);cb.position.y=1.9;body.add(cb);
+  const mb=new THREE.Mesh(new THREE.BoxGeometry(.46,.03,.46),cap);mb.position.y=1.955;mb.rotation.y=Math.PI/4;body.add(mb);
+  const tc=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),B(tass[i]));tc.position.y=1.975;body.add(tc);
+  const tl=new THREE.Mesh(new THREE.CylinderGeometry(.012,.02,.22,6),B(tass[i]));tl.position.set(.2,1.86,0);body.add(tl);
+  s.scale.setScalar(6);s.userData={z:Z[i],off:i,arms,body,bob:i*1.3};
+  s.traverse(c=>{if(c.isMesh)c.userData.pick={k:"team",sf:s}});surfG.add(s);surfers.push(s)}}
 
 // ---------------- turbine groups
 const jacketG=new THREE.Group(), towerG=new THREE.Group(), rna=new THREE.Group(), rotor=new THREE.Group(), elec=new THREE.Group(), nacShell=new THREE.Group(), inside=new THREE.Group();
@@ -195,6 +218,7 @@ function build(tn){
   const lc=ln(HSWL+w.c,0xff8a70), lp=ln(12.5,0xf7e463), lh=ln(HSWL,0x4fc1c6);
   const o1=new THREE.Object3D();o1.position.set(70,HSWL+w.c,0);const o2=new THREE.Object3D();o2.position.set(-70,12.5,0);const o3=new THREE.Object3D();o3.position.set(70,HSWL,0);stormMarks.add(o1,o2,o3);
   tag(`Design crest +${(HSWL+w.c).toFixed(1)}`,o1,[0,0,0],0,["storm"]);tag("Platform underside +12.50",o2,[0,0,0],0,["storm"]);tag("HSWL +1.00",o3,[0,0,0],0,["storm"])}
+ tag("Steel Surfers · Coastal Group 3",surfers[4],[0,15,0],1,["storm"]);
  tag("Direct-drive generator",gen,[0,7,0],1); tag("Converter",conv.children[1],[0,3.2,-2.5],1); tag("Transformer",tb,[1,3.6,2.5],1);
  tag("Nacelle",shell,[2,6.5,0]); tag("Tower, D 10 → 6.5 m",towerG.getObjectByName("tower"),[0,80,6]);
  tag("Switchgear at tower base",swg,[0,2.5,0],1); tag("Transition piece +15.00",tp.children[1],[0,2.5,0]);
@@ -268,7 +292,8 @@ const TERMS={
  export:{g:"Electrical",n:"Export cable and grid",d:"A high-voltage subsea cable takes the power to an onshore substation, where it enters the national transmission grid.",f:()=>[["Voltage","typically 220 kV AC"]]},
  ratio:{g:"Analysis",n:"Capacity ratio",d:"Force in a member divided by its resistance. 1.0 means fully used; below 1.0 is safe. Shown here from SAP2000 (EN 1993-1-1) and from our ISO 19902 check with the water pressure and the wave amplification.",f:()=>[["Largest member ratio","0.60 (EN) / 0.57 (ISO)"]]},
  mode:{g:"Analysis",n:"First vibration mode",d:"The shape and period in which the structure vibrates freely. It is mostly the bending of the tower; see the First mode view.",f:()=>[["Period T₁",J.T.toFixed(2)+" s ("+(1/J.T).toFixed(3)+" Hz)"]]},
- combo:{g:"Analysis",n:"Load combinations",d:"ULS-1: 50-year storm with the parked rotor. ULS-2: operation at rated wind. EQ: earthquake during operation. Each one in two directions, 0° (parallel to a side) and 45° (diagonal).",f:()=>[["Factors","1.35 for loads, 0.9 / 1.35 for weight and buoyancy"]]}};
+ combo:{g:"Analysis",n:"Load combinations",d:"ULS-1: 50-year storm with the parked rotor. ULS-2: operation at rated wind. EQ: earthquake during operation. Each one in two directions, 0° (parallel to a side) and 45° (diagonal).",f:()=>[["Factors","1.35 for loads, 0.9 / 1.35 for weight and buoyancy"]]},
+ team:{g:"Project",n:"Steel Surfers",d:"Coastal Group 3 of CE 410 Civil Engineering Design. This is our last project before graduation, so in the Extreme waves view five surfers in graduation gowns ride the 50-year design wave.",f:()=>[["Design wave they ride",STORM[TN].H+" m, "+WT+" s"],["Board speed (wave celerity)",(STORM[TN].L/WT).toFixed(1)+" m/s"]],o:()=>null}};
 let picked=null;
 function hiOn(o){o.traverse(c=>{if(c.isMesh){c.userData.m0=c.material;const m=c.material.clone();m.emissive=new THREE.Color(0xf7e463);m.emissiveIntensity=.6;if(m.transparent&&m.opacity<.3)m.opacity=.35;c.material=m}})}
 function unpick(){if(picked){picked.traverse(c=>{if(c.isMesh&&c.userData.m0){c.material=c.userData.m0;delete c.userData.m0}})}picked=null;const pk=document.getElementById("pick");if(pk)pk.hidden=true}
@@ -297,7 +322,7 @@ function pickAt(cx,cy){const r=renderer.domElement.getBoundingClientRect();const
  const h=hits.find(x=>x.object!==sea&&x.object!==bed&&x.object!==stormSea)||hits[0];return h}
 function doPick(h){if(!h){unpick();return}const o=h.object,p=o.userData.pick;
  if(o===sea){selectObj(null);termCard("msl");return} if(o===bed){selectObj(null);termCard("pile");return}
- let grp=o;if(p.k==="conv")grp=conv;else if(p.k==="trafo")grp=trafo;else if(p.k==="blade")grp=rotPivot;else if(p.k==="tp")grp=tp;else if(p.k==="sub")grp=subG;
+ let grp=o;if(p.k==="conv")grp=conv;else if(p.k==="trafo")grp=trafo;else if(p.k==="blade")grp=rotPivot;else if(p.k==="tp")grp=tp;else if(p.k==="sub")grp=subG;else if(p.k==="team")grp=p.sf;
  selectObj(grp);
  if(p.t==="mem")memCard(p.n);else if(p.t==="can")canCard(p.n);else if(p.t==="tower")towerCard(h.point.y);else if(p.t==="cable")cableCard(h.point,p);else termCard(p.k)}
 
@@ -330,7 +355,7 @@ function applyView(v){view=v;step=-1;
  viewsEl.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
  shell.material.opacity=v==="nacelle"?.16:1; shell.material.depthWrite=v!=="nacelle";
  elec.visible=v==="energy"||v==="nacelle"; inside.visible=v==="nacelle"||v==="energy";
- sea.visible=v!=="storm"; stormSea.visible=v==="storm"; stormMarks.visible=v==="storm";
+ sea.visible=v!=="storm"; stormSea.visible=v==="storm"; stormMarks.visible=v==="storm"; surfG.visible=v==="storm";
  tags.forEach(t=>t.show=t.views.includes(v==="mode"?"x":v==="terms"?"structure":v));if(v==="storm")tags.forEach(t=>{if(t.views[0]!=="storm")t.show=false});
  renderInfo(); frame(false)}
 function frame(instant){const v=VIEWS[view];const T=new THREE.Vector3(...v.tgt),k=cam.aspect<1?1.7:1;flyTo={p:new THREE.Vector3(...v.cam).sub(T).multiplyScalar(k).add(T),t:T};if(instant){cam.position.copy(flyTo.p);ctl.target.copy(flyTo.t);flyTo=null}}
@@ -371,6 +396,9 @@ function loop(){
   kj=E*ut; bend=z=>E*(uh-ut)*modeU(z)/m0;
   for(let i=0;i<stPos.count;i++){const e=etaW(w,kw*stX[i*3]-om*tt);stPos.array[i*3+1]=HSWL+e;const f=Math.max(0,Math.min(1,(e-0.55*w.c)/(0.45*w.c)));stCol.array[i*3]=.11+.8*f;stCol.array[i*3+1]=.31+.62*f;stCol.array[i*3+2]=.47+.5*f}
   stPos.needsUpdate=true;stCol.needsUpdate=true;stG.computeVertexNormals();
+  {const c=w.L/WT,span=3*w.L;surfers.forEach((s,i)=>{const x=((c*tt+(i%3)*w.L+0.07*w.L+1.5*w.L)%span+span)%span-1.5*w.L;const th=kw*x-om*tt;
+   const e=etaW(w,th),sl=(etaW(w,th+kw*0.5)-etaW(w,th-kw*0.5));s.position.set(x,HSWL+e+0.2,s.userData.z);s.rotation.z=Math.atan(sl)*0.9;
+   const b=s.userData.body,a=s.userData.arms;b.rotation.x=0.12*Math.sin(tt*1.7+i);b.position.y=.06+.04*Math.sin(tt*2.3+i);a[0].rotation.z=-.25-.35*Math.sin(tt*2+i);a[1].rotation.z=.25+.35*Math.sin(tt*2+i+1)})}
   if(t-(loop.lt||0)>.25){loop.lt=t;const lv=document.getElementById("live");if(lv)lv.innerHTML=`<dt>Water level at the jacket</dt><dd>${(HSWL+etaW(w,-om*tt)).toFixed(1)} m</dd><dt>Jacket top</dt><dd>${((w.tm+w.daf*w.tw*g)*1000).toFixed(1)} mm</dd><dt>Hub</dt><dd>${(w.hm+w.daf*w.hw*g).toFixed(3)} m</dd>`}}
  if(s!==0||view==="storm"||tw.userData.bent){for(let i=0;i<twPos.count;i++){const y=twBase[i*3+1];twPos.array[i*3]=twBase[i*3]+kj+bend(y-15)}twPos.needsUpdate=true;tw.geometry.computeVertexNormals();tw.userData.bent=s!==0||view==="storm"}
  rna.position.x=kj+bend(ZH-15); tp.position.x=kj; swg.position.x=1.5+kj;
