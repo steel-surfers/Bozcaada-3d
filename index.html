@@ -105,6 +105,18 @@ const P=(p,d)=>new THREE.Vector3(p[0],p[2]-d,-p[1]);   // model (x,y,z from seab
 const seaG=new THREE.PlaneGeometry(1800,1800,90,90); seaG.rotateX(-Math.PI/2);
 const sea=new THREE.Mesh(seaG,MAT.sea); scene.add(sea); const seaPos=seaG.attributes.position, seaX=Float32Array.from(seaPos.array);
 const bed=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800).rotateX(-Math.PI/2),MAT.bed); scene.add(bed);
+// 50-year design wave per turbine (Ch. 7) and SAP2000 displacements (m): wind mean hm/tm, wave part hw/tw (hub / jacket top)
+const STORM={T4:{H:11.5,c:9.4,p:9.292,L:102.9,hm:1.2759,tm:-0.0018,hw:-0.0131,tw:0.0028,daf:1.277,V:6.91,M:95.2},
+ T28:{H:13.6,c:8.4,p:1.913,L:134.4,hm:1.304,tm:0.012,hw:-0.0003,tw:0.0072,daf:1.283,V:6.98,M:206.1},
+ T15:{H:13.6,c:7.9,p:1.545,L:142.0,hm:1.3638,tm:0.0329,hw:0.0211,tw:0.0148,daf:1.297,V:6.55,M:311.4}};
+const WT=9.6, HSWL=1.0; let stMode="wave";
+const etaW=(w,th)=>(w.c-w.H)+w.H*Math.pow((1+Math.cos(th))/2,w.p);
+const stG=new THREE.PlaneGeometry(1800,900,720,4); stG.rotateX(-Math.PI/2);
+stG.setAttribute("color",new THREE.BufferAttribute(new Float32Array(stG.attributes.position.count*3),3));
+const stormSea=new THREE.Mesh(stG,new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.78,roughness:.3,metalness:.05,side:THREE.DoubleSide}));
+stormSea.visible=false; stormSea.userData.pick={k:"wave"}; scene.add(stormSea);
+const stPos=stG.attributes.position, stCol=stG.attributes.color, stX=Float32Array.from(stPos.array);
+const stormMarks=new THREE.Group(); stormMarks.visible=false; scene.add(stormMarks);
 
 // ---------------- turbine groups
 const jacketG=new THREE.Group(), towerG=new THREE.Group(), rna=new THREE.Group(), rotor=new THREE.Group(), elec=new THREE.Group(), nacShell=new THREE.Group(), inside=new THREE.Group();
@@ -179,6 +191,10 @@ function build(tn){
  const cm=new THREE.Mesh(new THREE.TubeGeometry(cableCurve,500,.45,8,false),MAT.cable);cm.userData.pick={t:"cable",legTop,legBot};elec.add(cm);
  for(let i=0;i<26;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,8),new THREE.MeshBasicMaterial({color:0xfff6b0}));s.userData.t=i/26;elec.add(s);pulses.push(s)}
  tag("Rotor: 3 blades, 108 m",rotPivot,[-9,58,0]);
+ {const w=STORM[tn];stormMarks.clear();const ln=(y,col)=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-70,y,0),new THREE.Vector3(70,y,0)]);const l=new THREE.Line(g,new THREE.LineDashedMaterial({color:col,dashSize:3,gapSize:2}));l.computeLineDistances();stormMarks.add(l);return l};
+  const lc=ln(HSWL+w.c,0xff8a70), lp=ln(12.5,0xf7e463), lh=ln(HSWL,0x4fc1c6);
+  const o1=new THREE.Object3D();o1.position.set(70,HSWL+w.c,0);const o2=new THREE.Object3D();o2.position.set(-70,12.5,0);const o3=new THREE.Object3D();o3.position.set(70,HSWL,0);stormMarks.add(o1,o2,o3);
+  tag(`Design crest +${(HSWL+w.c).toFixed(1)}`,o1,[0,0,0],0,["storm"]);tag("Platform underside +12.50",o2,[0,0,0],0,["storm"]);tag("HSWL +1.00",o3,[0,0,0],0,["storm"])}
  tag("Direct-drive generator",gen,[0,7,0],1); tag("Converter",conv.children[1],[0,3.2,-2.5],1); tag("Transformer",tb,[1,3.6,2.5],1);
  tag("Nacelle",shell,[2,6.5,0]); tag("Tower, D 10 → 6.5 m",towerG.getObjectByName("tower"),[0,80,6]);
  tag("Switchgear at tower base",swg,[0,2.5,0],1); tag("Transition piece +15.00",tp.children[1],[0,2.5,0]);
@@ -201,6 +217,10 @@ const VIEWS={
   cam:[30,ZH+16,40],tgt:[6,ZH-1,0]},
  terms:{t:"Glossary",h:"Glossary of terms",terms:true,cam:[-300,170,380],tgt:[0,70,0]},
  energy:{t:"Energy path",h:"From the wind to the grid",steps:true,cam:[-260,160,300],tgt:[110,20,-40]},
+ storm:{t:"Extreme waves",h:"50-year storm and design wave",
+  p:"The 50-year design wave of each site runs through the jacket at its real length and period (stream function profile: high, steep crests and long flat troughs). The rotor is parked. The structure moves with the wave: the movement comes from the SAP2000 storm results, increased by the dynamic factor, and is enlarged so that it can be seen.",
+  kv:()=>{const w=STORM[TN];return [["Wave height H",w.H+" m"+(TN==="T4"?" (breaking limit)":"")],["Period T",WT+" s"],["Wave length L",w.L.toFixed(0)+" m"],["Crest level","+"+(HSWL+w.c).toFixed(1)+" (HSWL + "+w.c+" m)"],["Air gap to platform",(12.5-HSWL-w.c).toFixed(1)+" m"],["Wave base shear",w.V.toFixed(2)+" MN"],["Wave overturning moment",w.M.toFixed(0)+" MNm"],["Dynamic factor (DAF)",w.daf.toFixed(2)]]},
+  cam:[-250,80,290],tgt:[0,38,0]},
  mode:{t:"First mode",h:"First vibration mode",
   p:"The whole structure swings like a cantilever: almost all of the movement is in the tower, the jacket hardly moves. The animation plays at the real period, with the movement enlarged. The rotor (1P) and the blade passing (3P) are outside this frequency, so they do not excite it.",
   kv:()=>[["Period T₁ (SAP2000)",J.T.toFixed(2)+" s"],["Frequency",(1/J.T).toFixed(3)+" Hz"],["1P / 3P band","0.083–0.126 / 0.250–0.378 Hz"]],
@@ -230,7 +250,7 @@ const TERMS={
  tower:{g:"Structure",n:"Tower",d:"A conical steel tube from +15.00 to +144.58 made of 10 sections. Its wall is checked for shell buckling (EN 1993-1-6). In the model it is the IEA 15 MW reference tower.",f:()=>[["Diameter","10.0 m at the base → 6.54 m at the top"],["Wall","39.5 mm → 20.8 mm"],["Mass","about 860 t"]],o:()=>towerG.getObjectByName("tower")},
  pile:{g:"Structure",n:"Piles and seabed",d:"Each leg sits on a driven steel pile in the seabed (designed in the foundation chapter). In the SAP2000 model the legs are fixed at the seabed.",f:()=>[["Largest leg tension","41.8 MN (T15, earthquake)"],["Largest leg compression","53.7 MN (T15, earthquake)"]],o:()=>bed},
  msl:{g:"Sea",n:"Water levels (MSL, HSWL)",d:"MSL ±0.00 is the present mean sea level used for all elevations. HSWL = MSL + 1.0 m covers sea level rise, tide and storm surge. The design wave crest lies 7.9–9.4 m above HSWL.",f:()=>[["Water depth here",J.d+" m"],["Design wave","H = 11.5–13.6 m, T = 9.6–12.3 s"]],o:()=>sea},
- wave:{g:"Sea",n:"Wave and current load",d:"The force of waves and currents on the tubes, calculated with the Morison equation at points 2 m apart on every member. It is largest near the water surface.",f:()=>[["Storm current","1.36 m/s at the surface"],["Dynamic amplification","1.28–1.30 for T = 9.6 s"]],o:()=>sea},
+ wave:{g:"Sea",n:"Wave and current load",d:"The force of waves and currents on the tubes, calculated with the Morison equation at points 2 m apart on every member. It is largest near the water surface. See the Extreme waves view.",f:()=>[["Storm current","1.36 m/s at the surface"],["Dynamic amplification","1.28–1.30 for T = 9.6 s"]],o:()=>sea},
  nacelle:{g:"Turbine",n:"Nacelle",d:"The housing on top of the tower. It holds the main bearing, the converter, the transformer and the cooling system, and turns (yaws) to face the wind.",f:()=>[["Nacelle mass","about 500 t"],["Rotor + nacelle (RNA)","890 t in the model"]],o:()=>shell},
  hub:{g:"Turbine",n:"Hub and pitch system",d:"The blades are bolted to the hub. Pitch motors turn each blade about its own axis to control the power and to stop the rotor in a storm.",f:()=>[["Hub height","+150.00"],["Power control","Pitch-regulated, variable speed"]],o:()=>hub},
  blade:{g:"Turbine",n:"Blades and rotor",d:"Three 108 m blades catch the energy of the wind. In the analysis the rotor gives the thrust in operation and the drag of the parked rotor in a storm.",f:()=>[["Rotor diameter","222 m"],["Swept area","39,000 m²"],["Rated wind speed","12.5 m/s (Table 7.10)"],["Thrust at rated wind","2,960 kN"]],o:()=>rotPivot},
@@ -274,7 +294,7 @@ function selectObj(o){unpick();if(!o)return;picked=o;hiOn(o)}
 function pickAt(cx,cy){const r=renderer.domElement.getBoundingClientRect();const v=new THREE.Vector2((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1);
  const rc=new THREE.Raycaster();rc.setFromCamera(v,cam);const objs=[];scene.traverse(o=>{if(o.isMesh&&o.visible&&(o.userData.pick||o===sea||o===bed))objs.push(o)});
  const hits=rc.intersectObjects(objs,false).filter(h=>{let o=h.object,vis=true;while(o){if(!o.visible)vis=false;o=o.parent}return vis&&!(h.object===shell&&shell.material.opacity<.5)});
- const h=hits.find(x=>x.object!==sea&&x.object!==bed)||hits[0];return h}
+ const h=hits.find(x=>x.object!==sea&&x.object!==bed&&x.object!==stormSea)||hits[0];return h}
 function doPick(h){if(!h){unpick();return}const o=h.object,p=o.userData.pick;
  if(o===sea){selectObj(null);termCard("msl");return} if(o===bed){selectObj(null);termCard("pile");return}
  let grp=o;if(p.k==="conv")grp=conv;else if(p.k==="trafo")grp=trafo;else if(p.k==="blade")grp=rotPivot;else if(p.k==="tp")grp=tp;else if(p.k==="sub")grp=subG;
@@ -300,15 +320,18 @@ function renderInfo(){const v=VIEWS[view];let h=`<h2>${v.h}</h2>`;
   return}
  if(v.steps){h+=`<p>Follow the yellow cable: the moving dots show the power flowing. Tap a step to see where it happens.</p><ol class="steps">`+STEPS.map((s,i)=>`<li data-s="${i}" tabindex="0" aria-current="${i===step}"><span class="num">${i+1}</span><div><b>${s[0]}</b><span>${s[1]}</span></div></li>`).join("")+`</ol>`}
  else{h+=`<p>${v.p}</p><dl class="kv">`+v.kv().map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("")+`</dl>`}
+ if(view==="storm")h+=`<div class="lbl">Show the movement of</div><div class="row" id="stm"><button data-m="wave" aria-pressed="${stMode==="wave"}">Waves only (×200)</button><button data-m="all" aria-pressed="${stMode==="all"}">Waves + wind (×10)</button></div><div class="lbl">Now, at the turbine (real values)</div><dl class="kv" id="live"></dl><p class="sub">Most of the storm movement at the hub comes from the wind on the parked rotor and the tower (about ${STORM[TN].hm.toFixed(2)} m). The waves mainly push the jacket, which is very stiff: its top moves only a few millimetres.</p>`;
  if(view==="mode")h+=`<div class="range"><label for="amp">Amplitude</label><input id="amp" type="range" min="10" max="150" value="${amp}"><span id="ampv">hub ±${(amp/3).toFixed(0)} m</span></div><p class="sub">Shape from a beam model of the tower whose base stiffness was set so that its period equals the SAP2000 period.</p>`;
  info.innerHTML=h;
  info.querySelectorAll("[data-s]").forEach(li=>{const go=()=>{step=+li.dataset.s;renderInfo();focusStep()};li.onclick=go;li.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}});
+ const sm=document.getElementById("stm");if(sm)sm.onclick=e=>{const b=e.target.closest("button");if(!b)return;stMode=b.dataset.m;sm.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
  const a=document.getElementById("amp");if(a)a.oninput=()=>{amp=+a.value;document.getElementById("ampv").textContent="hub ±"+(amp/3).toFixed(0)+" m"}}
 function applyView(v){view=v;step=-1;
  viewsEl.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
  shell.material.opacity=v==="nacelle"?.16:1; shell.material.depthWrite=v!=="nacelle";
  elec.visible=v==="energy"||v==="nacelle"; inside.visible=v==="nacelle"||v==="energy";
- tags.forEach(t=>t.show=t.views.includes(v==="mode"?"x":v==="terms"?"structure":v));
+ sea.visible=v!=="storm"; stormSea.visible=v==="storm"; stormMarks.visible=v==="storm";
+ tags.forEach(t=>t.show=t.views.includes(v==="mode"?"x":v==="terms"?"structure":v));if(v==="storm")tags.forEach(t=>{if(t.views[0]!=="storm")t.show=false});
  renderInfo(); frame(false)}
 function frame(instant){const v=VIEWS[view];const T=new THREE.Vector3(...v.tgt),k=cam.aspect<1?1.7:1;flyTo={p:new THREE.Vector3(...v.cam).sub(T).multiplyScalar(k).add(T),t:T};if(instant){cam.position.copy(flyTo.p);ctl.target.copy(flyTo.t);flyTo=null}}
 function focusStep(){const s=STEPS[step];let c;if(s[2]){c=new THREE.Vector3();s[2].getWorldPosition(c)}else if(step===5){c=cableCurve.getPoint(.62)}else{c=cableCurve.getPoint(.97)}
@@ -322,7 +345,7 @@ const nb=document.getElementById("names");nb.onclick=()=>{names=!names;nb.setAtt
  el.addEventListener("pointerup",e=>{if(d0&&Math.hypot(e.clientX-d0[0],e.clientY-d0[1])<6)doPick(pickAt(e.clientX,e.clientY));d0=null});
  let last=0;el.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse"||e.buttons)return;const now=performance.now();if(now-last<80)return;last=now;
   const h=pickAt(e.clientX,e.clientY);const r=stage.getBoundingClientRect();
-  if(h&&h.object!==sea&&h.object!==bed){const p=h.object.userData.pick;tip.textContent=p.n||(p.t==="tower"?"Tower":p.t==="cable"?"Power cable":(TERMS[p.k]||{}).n||"");tip.style.left=(e.clientX-r.left+14)+"px";tip.style.top=(e.clientY-r.top+10)+"px";tip.hidden=false;el.style.cursor="pointer"}
+  if(h&&h.object!==sea&&h.object!==bed&&h.object!==stormSea){const p=h.object.userData.pick;tip.textContent=p.n||(p.t==="tower"?"Tower":p.t==="cable"?"Power cable":(TERMS[p.k]||{}).n||"");tip.style.left=(e.clientX-r.left+14)+"px";tip.style.top=(e.clientY-r.top+10)+"px";tip.hidden=false;el.style.cursor="pointer"}
   else{tip.hidden=true;el.style.cursor=""}});
  el.addEventListener("pointerleave",()=>{tip.hidden=true})}
 // ---------------- resize
@@ -339,12 +362,18 @@ function loop(){
  // sea waves
  if(!reduce){for(let i=0;i<seaPos.count;i++){const x=seaX[i*3],z=seaX[i*3+2];seaPos.array[i*3+1]=1.2*Math.sin(x*.045+t*1.0)+.7*Math.sin(z*.06+t*1.3)}seaPos.needsUpdate=true}
  // rotor speed ~6 rpm
- if(view!=="mode"&&!reduce)rotPivot.rotation.x=t*0.63;
+ if(view!=="mode"&&view!=="storm"&&!reduce)rotPivot.rotation.x=t*0.63;
  // first mode
  const s=view==="mode"?Math.sin(2*Math.PI*t/J.T)*amp/60:0;
- const kj=s*20*J.rot*(J.d+12.5);
- if(s!==0||tw.userData.bent){for(let i=0;i<twPos.count;i++){const y=twBase[i*3+1];twPos.array[i*3]=twBase[i*3]+kj+s*modeU(y-15)*20}twPos.needsUpdate=true;tw.geometry.computeVertexNormals();tw.userData.bent=s!==0}
- rna.position.x=kj+s*modeU(ZH-15)*20; tp.position.x=kj; swg.position.x=1.5+kj;
+ let kj=s*20*J.rot*(J.d+12.5), bend=z=>s*modeU(z)*20;
+ if(view==="storm"){const w=STORM[TN],om=2*Math.PI/WT,kw=2*Math.PI/w.L,tt=reduce?0:t;
+  const g=etaW(w,-om*tt)/w.c, ut=(stMode==="all"?w.tm:0)+w.daf*w.tw*g, uh=(stMode==="all"?w.hm:0)+w.daf*w.hw*g, E=stMode==="all"?10:200, m0=modeU(ZH-15);
+  kj=E*ut; bend=z=>E*(uh-ut)*modeU(z)/m0;
+  for(let i=0;i<stPos.count;i++){const e=etaW(w,kw*stX[i*3]-om*tt);stPos.array[i*3+1]=HSWL+e;const f=Math.max(0,Math.min(1,(e-0.55*w.c)/(0.45*w.c)));stCol.array[i*3]=.11+.8*f;stCol.array[i*3+1]=.31+.62*f;stCol.array[i*3+2]=.47+.5*f}
+  stPos.needsUpdate=true;stCol.needsUpdate=true;stG.computeVertexNormals();
+  if(t-(loop.lt||0)>.25){loop.lt=t;const lv=document.getElementById("live");if(lv)lv.innerHTML=`<dt>Water level at the jacket</dt><dd>${(HSWL+etaW(w,-om*tt)).toFixed(1)} m</dd><dt>Jacket top</dt><dd>${((w.tm+w.daf*w.tw*g)*1000).toFixed(1)} mm</dd><dt>Hub</dt><dd>${(w.hm+w.daf*w.hw*g).toFixed(3)} m</dd>`}}
+ if(s!==0||view==="storm"||tw.userData.bent){for(let i=0;i<twPos.count;i++){const y=twBase[i*3+1];twPos.array[i*3]=twBase[i*3]+kj+bend(y-15)}twPos.needsUpdate=true;tw.geometry.computeVertexNormals();tw.userData.bent=s!==0||view==="storm"}
+ rna.position.x=kj+bend(ZH-15); tp.position.x=kj; swg.position.x=1.5+kj;
  jMeshes.forEach(m=>{const {a,b}=m.userData;const ya=(a.y+J.d)/(J.d+12.5),yb=(b.y+J.d)/(J.d+12.5);const k=kj;
   const A=a.clone();A.x+=k*ya*ya;const B=b.clone();B.x+=k*yb*yb;const d=B.clone().sub(A);m.position.copy(A).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(up,d.normalize())});
  // energy pulses
@@ -355,7 +384,7 @@ function loop(){
  const w=stage.clientWidth,h=stage.clientHeight;
  tags.forEach(tg=>{const sh=tg.views[0]==="names"?(names&&(view==="structure"||view==="terms")):tg.show;if(!sh){tg.el.hidden=true;return}(tg.obj.getWorldPosition?tg.obj.getWorldPosition(v3):v3.copy(tg.obj.position));v3.add(tg.off).project(cam);
   const vis=v3.z<1&&Math.abs(v3.x)<1.05&&Math.abs(v3.y)<1.05;tg.el.hidden=!vis;if(vis){tg.el.style.left=((v3.x+1)/2*w)+"px";tg.el.style.top=((1-v3.y)/2*h)+"px"}});
- hud.textContent=view==="mode"?`First mode · T₁ = ${J.T.toFixed(2)} s · movement enlarged`:`${Object.keys(DATA).find(k=>DATA[k]===J)} · water depth ${J.d} m · hub +150.00`;
+ hud.textContent=view==="mode"?`First mode · T₁ = ${J.T.toFixed(2)} s · movement enlarged`:view==="storm"?`${TN} · design wave H = ${STORM[TN].H} m, T = ${WT} s · movement ×${stMode==="all"?10:200}`:`${Object.keys(DATA).find(k=>DATA[k]===J)} · water depth ${J.d} m · hub +150.00`;
  requestAnimationFrame(loop)}
 size(); turbsEl.querySelector("#t-T28").setAttribute("aria-pressed","true"); build("T28"); applyView("structure"); frame(true); loop();
 }catch(err){const st=document.getElementById("stage");st.innerHTML='<div id="load" style="padding:24px;text-align:center">The 3D view could not start on this device (WebGL is needed). Try another browser or a computer.</div>';console.error(err)}
